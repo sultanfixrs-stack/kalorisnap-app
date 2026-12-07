@@ -105,18 +105,31 @@ function handleImageUpload(event) {
     const dataUrl = e.target.result;
     if (typeof dataUrl !== "string" || !dataUrl.includes(",")) return;
 
-    const previewImg = document.getElementById("food-preview");
-    previewImg.src = dataUrl;
-    previewImg.hidden = false;
-    document.getElementById("upload-placeholder").hidden = true;
+    const img = new Image();
+    img.onload = function () {
+      const maxWidth = 800;
+      const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
 
-    const [metaPart, base64Part] = dataUrl.split(",");
-    const mimeMatch = metaPart.match(/data:(.*?);base64/);
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-    appState.currentImageDataUrl = dataUrl;
-    appState.currentImageMimeType = file.type || (mimeMatch ? mimeMatch[1] : "image/jpeg");
-    appState.currentImageBase64 = base64Part;
-    document.getElementById("btn-analyze").disabled = false;
+      const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.75);
+      const [, base64Part] = compressedDataUrl.split(",");
+
+      const previewImg = document.getElementById("food-preview");
+      previewImg.src = compressedDataUrl;
+      previewImg.hidden = false;
+      document.getElementById("upload-placeholder").hidden = true;
+
+      appState.currentImageDataUrl = compressedDataUrl;
+      appState.currentImageMimeType = "image/jpeg";
+      appState.currentImageBase64 = base64Part;
+      document.getElementById("btn-analyze").disabled = false;
+    };
+    img.src = dataUrl;
   };
   reader.readAsDataURL(file);
 }
