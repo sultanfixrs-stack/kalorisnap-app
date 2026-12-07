@@ -8,99 +8,176 @@
 </head>
 <body>
   <div class="app-container">
-    <!-- HEADER & STATUS MONETISASI -->
-    <header class="app-header">
-      <div>
-        <h1>KaloriSnap <span>AI</span></h1>
-        <p class="subtitle">Foto Makanan, Ketahui Kalorinya</p>
-      </div>
-      <div class="badge-group">
-        <span id="quota-badge" class="badge">Sisa Scan: 3/3</span>
-        <button id="btn-pro" class="btn-pro" onclick="upgradeToPro()">PRO</button>
-      </div>
-    </header>
-
-    <!-- KARTU TARGET DIET HARIAN -->
-    <section class="card summary-card">
-      <div class="summary-top">
+    <!-- ==========================================
+         HALAMAN 1: BERANDA, TARGET & PEMINDAI
+    ========================================== -->
+    <div id="page-home" class="page-view active">
+      <!-- HEADER GRADIENT -->
+      <header class="app-header">
         <div>
-          <span class="label">Target Harian (<select id="diet-goal" onchange="updateDietGoal()">
-            <option value="1800">Defisit Kalori (1.800 kkal)</option>
-            <option value="2200">Jaga Berat Badan (2.200 kkal)</option>
-            <option value="2600">Tinggi Protein / Otot (2.600 kkal)</option>
-          </select>)</span>
-          <h2 id="calories-display">0 <small>/ 1.800 kkal</small></h2>
+          <h1>KaloriSnap <span>AI</span></h1>
+          <p class="subtitle">Foto Makanan, Ketahui Kalorinya</p>
         </div>
-        <div class="progress-ring" id="progress-percent">0%</div>
-      </div>
-      <div class="progress-bar-bg">
-        <div id="progress-bar-fill" class="progress-bar-fill"></div>
-      </div>
-      <div class="macro-grid">
-        <div class="macro-item"><span>Protein</span><strong id="total-protein">0g</strong></div>
-        <div class="macro-item"><span>Karbohidrat</span><strong id="total-carbs">0g</strong></div>
-        <div class="macro-item"><span>Lemak</span><strong id="total-fat">0g</strong></div>
-      </div>
-    </section>
-
-    <!-- INPUT KAMERA / UPLOAD FOTO MAKANAN -->
-    <section class="card scan-card">
-      <input type="file" id="food-input" accept="image/*" capture="environment" hidden onchange="handleImageUpload(event)" />
-      <div id="preview-box" class="preview-box" onclick="triggerCamera()">
-        <img id="food-preview" src="" alt="Preview Makanan" hidden />
-        <div id="upload-placeholder">
-          <div class="camera-icon">📸</div>
-          <p><strong>Tap untuk Foto Makanan</strong></p>
-          <span>atau pilih foto dari galeri HP Anda</span>
+        <div class="badge-group">
+          <span id="quota-badge" class="badge">Sisa Scan: 3/3</span>
+          <button id="btn-pro" class="btn-pro" onclick="upgradeToPro()">PRO</button>
         </div>
-      </div>
-      <button id="btn-analyze" class="btn-primary" onclick="analyzeFood()" disabled>
-        Hitung Kalori & Info Diet
-      </button>
-    </section>
+      </header>
 
-    <!-- HASIL ANALISIS AI & PENYESUAIAN PORSI -->
-    <section id="result-section" class="card result-card" hidden>
-      <div class="result-header">
-        <h3 id="food-name">Nama Makanan</h3>
-        <span id="health-score" class="score-badge">Skor Diet: 85/100</span>
-      </div>
-
-      <!-- Pengatur Porsi agar Akurat -->
-      <div class="portion-control">
-        <label>Sesuaikan Porsi:</label>
-        <div class="portion-buttons">
-          <button onclick="setPortion(0.5)">0.5x</button>
-          <button class="active" onclick="setPortion(1)">1x (Normal)</button>
-          <button onclick="setPortion(1.5)">1.5x</button>
-          <button onclick="setPortion(2)">2x</button>
+      <!-- KARTU TARGET DIET HARIAN -->
+      <section class="card summary-card">
+        <div class="summary-top">
+          <div>
+            <span class="label">
+              Target:
+              <select id="diet-goal" onchange="updateDietGoal()">
+                <option value="1800">Defisit Kalori (1.800 kkal)</option>
+                <option value="2200">Jaga Berat Badan (2.200 kkal)</option>
+                <option value="2600">Tinggi Protein / Otot (2.600 kkal)</option>
+              </select>
+            </span>
+            <h2 id="calories-display">0 <small>/ 1.800 kkal</small></h2>
+          </div>
+          <div class="progress-ring" id="progress-percent">0%</div>
         </div>
-      </div>
 
-      <div class="nutrition-box">
-        <div class="cal-big"><span id="res-calories">0</span> kkal</div>
-        <div class="macro-detail">
-          Protein: <b id="res-protein">0g</b> • Karbo: <b id="res-carbs">0g</b> • Lemak: <b id="res-fat">0g</b>
+        <div class="progress-bar-bg">
+          <div id="progress-bar-fill" class="progress-bar-fill"></div>
         </div>
-      </div>
 
-      <div class="diet-advice">
-        <strong>💡 Saran Diet AI:</strong>
+        <div class="macro-grid">
+          <div class="macro-item macro-pro">
+            <span>Protein</span>
+            <strong id="total-protein">0g</strong>
+          </div>
+          <div class="macro-item macro-carb">
+            <span>Karbohidrat</span>
+            <strong id="total-carbs">0g</strong>
+          </div>
+          <div class="macro-item macro-fat">
+            <span>Lemak</span>
+            <strong id="total-fat">0g</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- KARTU INPUT KAMERA / UPLOAD FOTO MAKANAN -->
+      <section class="card scan-card">
+        <div class="section-title-row">
+          <h3>Pindai Makanan</h3>
+          <span class="pill-tag">AI Vision</span>
+        </div>
+
+        <input type="file" id="food-input" accept="image/*" capture="environment" hidden onchange="handleImageUpload(event)" />
+        <div id="preview-box" class="preview-box" onclick="triggerCamera()">
+          <img id="food-preview" src="" alt="Preview Makanan" hidden />
+          <div id="upload-placeholder">
+            <div class="camera-circle">📸</div>
+            <p><strong>Tap untuk Foto Makanan</strong></p>
+            <span>atau pilih foto dari galeri HP Anda</span>
+          </div>
+        </div>
+
+        <button id="btn-analyze" class="btn-primary" onclick="analyzeFood()" disabled>
+          Hitung Kalori & Info Diet →
+        </button>
+
+        <button id="btn-last-result" class="btn-outline" onclick="showResultPage()" hidden>
+          Lihat Hasil Analisis Terakhir →
+        </button>
+      </section>
+
+      <!-- KARTU RIWAYAT MAKAN HARI INI -->
+      <section class="card log-card">
+        <div class="section-title-row">
+          <h3>Jurnal Makan Hari Ini</h3>
+          <span id="log-count" class="count-pill">0 item</span>
+        </div>
+        <ul id="food-log-list" class="log-list">
+          <li class="empty-log">Belum ada makanan yang dicatat hari ini.</li>
+        </ul>
+      </section>
+    </div>
+
+    <!-- ==========================================
+         HALAMAN 2: HASIL ANALISIS & INFO DIET
+    ========================================== -->
+    <div id="page-result" class="page-view" hidden>
+      <!-- TOP BAR HALAMAN HASIL -->
+      <header class="result-topbar">
+        <button class="btn-back" onclick="showHomePage()">← Kembali</button>
+        <h2>Hasil Analisis AI</h2>
+        <span class="topbar-spacer"></span>
+      </header>
+
+      <!-- KARTU UTAMA HASIL NUTRISI -->
+      <section class="card result-hero-card">
+        <div class="result-food-banner">
+          <img id="result-thumb" src="" alt="Foto Makanan" hidden />
+          <div class="result-food-meta">
+            <span id="health-score" class="score-badge">Skor Diet: 85/100</span>
+            <h3 id="food-name">Nama Makanan</h3>
+          </div>
+        </div>
+
+        <!-- PENGATUR PORSI -->
+        <div class="portion-control">
+          <label>Sesuaikan Ukuran Porsi:</label>
+          <div class="portion-buttons">
+            <button onclick="setPortion(0.5)">0.5x</button>
+            <button class="active" onclick="setPortion(1)">1x Normal</button>
+            <button onclick="setPortion(1.5)">1.5x</button>
+            <button onclick="setPortion(2)">2x</button>
+          </div>
+        </div>
+
+        <!-- KARTU KALORI UTAMA -->
+        <div class="calorie-highlight-box">
+          <span class="cal-label">Total Estimasi Energi</span>
+          <div class="cal-big"><span id="res-calories">0</span> <small>kkal</small></div>
+        </div>
+
+        <!-- RINCIAN 3 MAKRO BERWARNA -->
+        <div class="result-macro-cards">
+          <div class="rmacro-card rmacro-pro">
+            <span class="rmacro-icon">🥩</span>
+            <span class="rmacro-title">Protein</span>
+            <strong id="res-protein">0g</strong>
+          </div>
+          <div class="rmacro-card rmacro-carb">
+            <span class="rmacro-icon">🍚</span>
+            <span class="rmacro-title">Karbo</span>
+            <strong id="res-carbs">0g</strong>
+          </div>
+          <div class="rmacro-card rmacro-fat">
+            <span class="rmacro-icon">🥑</span>
+            <span class="rmacro-title">Lemak</span>
+            <strong id="res-fat">0g</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- KARTU SARAN DIET AI -->
+      <section class="card advice-card">
+        <div class="advice-header">
+          <span class="advice-icon">💡</span>
+          <h4>Saran Diet & Rekomendasi AI</h4>
+        </div>
         <p id="res-advice">-</p>
+      </section>
+
+      <!-- TOMBOL AKSI SIMPAN & SCAN ULANG -->
+      <div class="result-actions">
+        <button class="btn-success" onclick="saveToDailyLog()">
+          + Catat ke Jurnal Hari Ini
+        </button>
+        <button class="btn-secondary" onclick="scanAnotherFood()">
+          📸 Foto Makanan Lain
+        </button>
       </div>
+    </div>
 
-      <button class="btn-success" onclick="saveToDailyLog()">+ Catat ke Jurnal Hari Ini</button>
-    </section>
-
-    <!-- RIWAYAT MAKAN HARI INI -->
-    <section class="card log-card">
-      <h3>Jurnal Makan Hari Ini</h3>
-      <ul id="food-log-list" class="log-list">
-        <li class="empty-log">Belum ada makanan yang dicatat hari ini.</li>
-      </ul>
-    </section>
-
-    <!-- SLOT SIMULASI IKLAN ADMOB BANNER -->
+    <!-- SLOT IKLAN ADMOB BANNER -->
     <footer id="admob-banner" class="admob-banner">
       <span>[Slot Iklan Google AdMob Banner 320x50 — Hilang otomatis jika PRO]</span>
     </footer>
