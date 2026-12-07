@@ -1,44 +1,92 @@
 // ==========================================
 // KONFIGURASI AWAL & STATE APLIKASI
 // ==========================================
-const WORKER_URL = "https://kalorisnap-api.<akun-anda>.workers.dev"; // Kosongkan jika ingin mode simulasi lokal
+const WORKER_URL = "https://kalorisnap-api.sultanfix-rs.workers.dev";
 
 let appState = {
   targetCalories: 1800,
   scanQuota: 3,
   isPro: false,
   dailyLogs: [],
+  currentImageDataUrl: null,
   currentImageBase64: null,
-  currentBaseFood: null, // Menyimpan data nutrisi porsi 1x
+  currentImageMimeType: "image/jpeg",
+  currentBaseFood: null,
   portionMultiplier: 1
 };
 
-// Muat data tersimpan dari memori HP (localStorage) saat aplikasi dibuka
 window.onload = () => {
-  const saved = localStorage.getItem("kalorisnap_data");
-  if (saved) {
-    const parsed = JSON.parse(saved);
-    const today = new Date().toDateString();
-    // Reset log harian & kuota jika sudah ganti hari
-    if (parsed.date === today) {
-      appState.dailyLogs = parsed.dailyLogs || [];
-      appState.scanQuota = parsed.scanQuota ?? 3;
-      appState.isPro = parsed.isPro || false;
-      appState.targetCalories = parsed.targetCalories || 1800;
+  try {
+    const saved = localStorage.getItem("kalorisnap_data");
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      const today = new Date().toDateString();
+      if (parsed.date === today) {
+        appState.dailyLogs = Array.isArray(parsed.dailyLogs) ? parsed.dailyLogs : [];
+        appState.scanQuota = typeof parsed.scanQuota === "number" ? parsed.scanQuota : 3;
+        appState.isPro = Boolean(parsed.isPro);
+        appState.targetCalories = Number(parsed.targetCalories) || 1800;
+      }
     }
+  } catch (err) {
+    console.warn("Gagal memuat data lokal, menggunakan pengaturan awal:", err);
   }
+
   document.getElementById("diet-goal").value = appState.targetCalories;
   renderDashboard();
 };
 
+// Mendukung tombol Back fisik/gestur pada Android agar kembali ke Beranda jika sedang di Halaman Hasil
+window.addEventListener("popstate", () => {
+  const resultPage = document.getElementById("page-result");
+  if (!resultPage.hidden) {
+    switchPage("home", false);
+  }
+});
+
 function saveState() {
-  localStorage.setItem("kalorisnap_data", JSON.stringify({
-    date: new Date().toDateString(),
-    dailyLogs: appState.dailyLogs,
-    scanQuota: appState.scanQuota,
-    isPro: appState.isPro,
-    targetCalories: appState.targetCalories
-  }));
+  try {
+    localStorage.setItem("kalorisnap_data", JSON.stringify({
+      date: new Date().toDateString(),
+      dailyLogs: appState.dailyLogs,
+      scanQuota: appState.scanQuota,
+      isPro: appState.isPro,
+      targetCalories: appState.targetCalories
+    }));
+  } catch (err) {
+    console.warn("Gagal menyimpan data ke localStorage:", err);
+  }
+}
+
+// ==========================================
+// NAVIGASI ANTAR HALAMAN (BERANDA <-> HASIL)
+// ==========================================
+function switchPage(target, pushHistory = true) {
+  const homePage = document.getElementById("page-home");
+  const resultPage = document.getElementById("page-result");
+
+  if (target === "result") {
+    homePage.hidden = true;
+    resultPage.hidden = false;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (pushHistory) {
+      history.pushState({ page: "result" }, "");
+    }
+  } else {
+    resultPage.hidden = true;
+    homePage.hidden = false;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+}
+
+function showResultPage() {
+  if (!appState.currentBaseFood) return;
+  renderFoodResult();
+  switchPage("result");
+}
+
+function showHomePage() {
+  switchPage("home", false);
 }
 
 // ==========================================
@@ -49,18 +97,25 @@ function triggerCamera() {
 }
 
 function handleImageUpload(event) {
-  const file = event.target.files[0];
+  const file = event.target.files?.[0];
   if (!file) return;
 
   const reader = new FileReader();
   reader.onload = function (e) {
+    const dataUrl = e.target.result;
+    if (typeof dataUrl !== "string" || !dataUrl.includes(",")) return;
+
     const previewImg = document.getElementById("food-preview");
-    previewImg.src = e.target.result;
+    previewImg.src = dataUrl;
     previewImg.hidden = false;
     document.getElementById("upload-placeholder").hidden = true;
 
-    // Simpan data Base64 murni (tanpa prefix data:image/...) untuk dikirim ke AI
-    appState.currentImageBase64 = e.target.result.split(",")[1];
+    const [metaPart, base64Part] = dataUrl.split(",");
+    const mimeMatch = metaPart.match(/data:(.*?);base64/);
+
+    appState.currentImageDataUrl = dataUrl;
+    appState.currentImageMimeType = file.type || (mimeMatch ? mimeMatch[1] : "image/jpeg");
+    appState.currentImageBase64 = base64Part;
     document.getElementById("btn-analyze").disabled = false;
   };
   reader.readAsDataURL(file);
@@ -70,7 +125,11 @@ function handleImageUpload(event) {
 // 2. FUNGSI ANALISIS FOTO MAKANAN (AI VISION)
 // ==========================================
 async function analyzeFood() {
-  // Cek kuota monetisasi sebelum memproses
+  if (!appState.currentImageBase64) {
+    alert("Silakan ambil atau pilih foto makanan terlebih dahulu.");
+    return;
+  }
+
   if (!appState.isPro && appState.scanQuota <= 0) {
     const watchAd = confirm(
       "Kuota scan gratis hari ini habis!\n\nKlik OK untuk simulasi menonton Iklan Reward (+1 Scan Gratis), atau upgrade ke PRO."
@@ -85,31 +144,33 @@ async function analyzeFood() {
 
   const btn = document.getElementById("btn-analyze");
   btn.disabled = true;
-  btn.innerText = "Menganalisis nutrisi makanan...";
+  btn.innerText = "⏳ Sedang menganalisis makanan...";
 
   try {
-    let foodData;
+    let rawFoodData;
 
     if (WORKER_URL) {
-  const goalText = document.getElementById("diet-goal").selectedOptions[0].text;
-  const response = await fetch(WORKER_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      imageBase64: appState.currentImageBase64,
-      mimeType: "image/jpeg",
-      dietGoal: goalText
-    })
-  });
+      const goalSelect = document.getElementById("diet-goal");
+      const goalText = goalSelect.selectedOptions?.[0]?.text || "Defisit Kalori";
 
-  if (!response.ok) {
-    throw new Error("Respon server tidak valid");
-  }
-  foodData = await response.json();
-}
-      // MODE SIMULASI OTOMATIS (Agar aplikasi langsung jalan saat diuji tanpa API Key)
+      const response = await fetch(WORKER_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          imageBase64: appState.currentImageBase64,
+          mimeType: appState.currentImageMimeType,
+          dietGoal: goalText
+        })
+      });
+
+      const resultJson = await response.json().catch(() => null);
+      if (!response.ok || !resultJson || resultJson.error) {
+        throw new Error(resultJson?.error || "Respon server tidak valid");
+      }
+      rawFoodData = resultJson;
+    } else {
       await new Promise((r) => setTimeout(r, 1000));
-      foodData = {
+      rawFoodData = {
         name: "Nasi Ayam Bakar + Lalapan & Sambal",
         calories: 540,
         protein: 34,
@@ -120,32 +181,48 @@ async function analyzeFood() {
       };
     }
 
-    // Kurangi kuota jika pengguna gratis
+    const foodData = {
+      name: String(rawFoodData.name || "Makanan Terdeteksi"),
+      calories: Math.max(0, Number(rawFoodData.calories) || 0),
+      protein: Math.max(0, Number(rawFoodData.protein) || 0),
+      carbs: Math.max(0, Number(rawFoodData.carbs) || 0),
+      fat: Math.max(0, Number(rawFoodData.fat) || 0),
+      score: Math.min(100, Math.max(0, Number(rawFoodData.score) || 75)),
+      advice: String(rawFoodData.advice || "Perhatikan porsi dan komposisi gizi seimbang sesuai target diet Anda.")
+    };
+
     if (!appState.isPro) {
-      appState.scanQuota -= 1;
+      appState.scanQuota = Math.max(0, appState.scanQuota - 1);
     }
 
     appState.currentBaseFood = foodData;
     appState.portionMultiplier = 1;
+    document.querySelectorAll(".portion-buttons button").forEach((b) => {
+      b.classList.toggle("active", b.innerText.startsWith("1x"));
+    });
+
+    document.getElementById("btn-last-result").hidden = false;
+
     saveState();
     renderDashboard();
     renderFoodResult();
+    switchPage("result"); // Otomatis pindah ke Halaman 2 (Hasil Analisis)
   } catch (err) {
-    alert("Gagal menganalisis gambar. Pastikan koneksi internet aktif.");
-    console.error(err);
+    console.error("Error analisis makanan:", err);
+    alert(`Gagal menganalisis gambar: ${err.message || "Periksa koneksi internet atau konfigurasi Worker."}`);
   } finally {
     btn.disabled = false;
-    btn.innerText = "Hitung Kalori & Info Diet";
+    btn.innerText = "Hitung Kalori & Info Diet →";
   }
 }
 
 // ==========================================
-// 3. PENYESUAIAN PORSI & TAMPILAN HASIL
+// 3. PENYESUAIAN PORSI & TAMPILAN HALAMAN HASIL
 // ==========================================
 function setPortion(multiplier) {
-  appState.portionMultiplier = multiplier;
+  appState.portionMultiplier = Number(multiplier) || 1;
   document.querySelectorAll(".portion-buttons button").forEach((btn) => {
-    btn.classList.toggle("active", btn.innerText.startsWith(multiplier + "x"));
+    btn.classList.toggle("active", btn.innerText.startsWith(appState.portionMultiplier + "x"));
   });
   renderFoodResult();
 }
@@ -155,10 +232,29 @@ function renderFoodResult() {
   if (!food) return;
 
   const m = appState.portionMultiplier;
-  document.getElementById("result-section").hidden = false;
+  const thumb = document.getElementById("result-thumb");
+  if (appState.currentImageDataUrl) {
+    thumb.src = appState.currentImageDataUrl;
+    thumb.hidden = false;
+  } else {
+    thumb.hidden = true;
+  }
+
+  const scoreBadge = document.getElementById("health-score");
+  scoreBadge.innerText = `Skor Diet: ${food.score}/100`;
+  if (food.score >= 75) {
+    scoreBadge.style.background = "#dcfce7";
+    scoreBadge.style.color = "#166534";
+  } else if (food.score >= 50) {
+    scoreBadge.style.background = "#fef3c7";
+    scoreBadge.style.color = "#92400e";
+  } else {
+    scoreBadge.style.background = "#fee2e2";
+    scoreBadge.style.color = "#991b1b";
+  }
+
   document.getElementById("food-name").innerText = food.name;
-  document.getElementById("health-score").innerText = `Skor Diet: ${food.score}/100`;
-  document.getElementById("res-calories").innerText = Math.round(food.calories * m);
+  document.getElementById("res-calories").innerText = Math.round(food.calories * m).toLocaleString("id-ID");
   document.getElementById("res-protein").innerText = Math.round(food.protein * m) + "g";
   document.getElementById("res-carbs").innerText = Math.round(food.carbs * m) + "g";
   document.getElementById("res-fat").innerText = Math.round(food.fat * m) + "g";
@@ -183,11 +279,22 @@ function saveToDailyLog() {
 
   saveState();
   renderDashboard();
-  document.getElementById("result-section").hidden = true;
+  switchPage("home", false);
+}
+
+function scanAnotherFood() {
+  switchPage("home", false);
+  triggerCamera();
+}
+
+function deleteLogItem(index) {
+  appState.dailyLogs.splice(index, 1);
+  saveState();
+  renderDashboard();
 }
 
 function updateDietGoal() {
-  appState.targetCalories = Number(document.getElementById("diet-goal").value);
+  appState.targetCalories = Number(document.getElementById("diet-goal").value) || 1800;
   saveState();
   renderDashboard();
 }
@@ -207,21 +314,22 @@ function upgradeToPro() {
 }
 
 function renderDashboard() {
-  // Hitung total asupan hari ini
   const totals = appState.dailyLogs.reduce(
     (acc, item) => {
-      acc.cal += item.calories;
-      acc.pro += item.protein;
-      acc.carb += item.carbs;
-      acc.fat += item.fat;
+      acc.cal += Number(item.calories) || 0;
+      acc.pro += Number(item.protein) || 0;
+      acc.carb += Number(item.carbs) || 0;
+      acc.fat += Number(item.fat) || 0;
       return acc;
     },
     { cal: 0, pro: 0, carb: 0, fat: 0 }
   );
 
-  const pct = Math.min(100, Math.round((totals.cal / appState.targetCalories) * 100));
+  const safeTarget = Math.max(1, Number(appState.targetCalories) || 1800);
+  const pct = Math.min(100, Math.round((totals.cal / safeTarget) * 100));
+
   document.getElementById("calories-display").innerHTML =
-    `${totals.cal.toLocaleString("id-ID")} <small>/ ${appState.targetCalories.toLocaleString("id-ID")} kkal</small>`;
+    `${totals.cal.toLocaleString("id-ID")} <small>/ ${safeTarget.toLocaleString("id-ID")} kkal</small>`;
   document.getElementById("progress-percent").innerText = `${pct}%`;
   document.getElementById("progress-bar-fill").style.width = `${pct}%`;
 
@@ -229,7 +337,6 @@ function renderDashboard() {
   document.getElementById("total-carbs").innerText = `${totals.carb}g`;
   document.getElementById("total-fat").innerText = `${totals.fat}g`;
 
-  // Update status kuota & banner iklan
   const quotaBadge = document.getElementById("quota-badge");
   const adBanner = document.getElementById("admob-banner");
   if (appState.isPro) {
@@ -242,13 +349,26 @@ function renderDashboard() {
     adBanner.style.display = "flex";
   }
 
-  // Render daftar jurnal harian
   const logList = document.getElementById("food-log-list");
+  document.getElementById("log-count").innerText = `${appState.dailyLogs.length} item`;
+
   if (appState.dailyLogs.length === 0) {
     logList.innerHTML = `<li class="empty-log">Belum ada makanan yang dicatat hari ini.</li>`;
   } else {
     logList.innerHTML = appState.dailyLogs
-      .map((item) => `<li><span>${item.name}</span><strong>${item.calories} kkal</strong></li>`)
+      .map(
+        (item, idx) => `
+        <li>
+          <div class="log-item-info">
+            <strong>${item.name}</strong>
+            <span class="log-item-macro">P: ${item.protein}g • K: ${item.carbs}g • L: ${item.fat}g</span>
+          </div>
+          <div class="log-item-right">
+            <span class="log-cal-pill">${item.calories} kkal</span>
+            <button class="btn-del-log" onclick="deleteLogItem(${idx})" title="Hapus">×</button>
+          </div>
+        </li>`
+      )
       .join("");
   }
 }
