@@ -229,8 +229,15 @@ function showHomePage() {
 // ==========================================
 // 1. FUNGSI KAMERA & UPLOAD GAMBAR
 // ==========================================
-function triggerCamera() {
-  const input = document.getElementById("food-input");
+function openCameraPicker() {
+  const input = document.getElementById("camera-input");
+  if (!input) return;
+  input.value = "";
+  input.click();
+}
+
+function openGalleryPicker() {
+  const input = document.getElementById("gallery-input");
   if (!input) return;
   input.value = "";
   input.click();
@@ -247,7 +254,7 @@ function handleImageUpload(event) {
 
     const img = new Image();
     img.onload = function () {
-      const maxWidth = 800;
+      const maxWidth = 640;
       const scale = img.width > maxWidth ? maxWidth / img.width : 1;
       const canvas = document.createElement("canvas");
       canvas.width = Math.round(img.width * scale);
@@ -256,7 +263,7 @@ function handleImageUpload(event) {
       const ctx = canvas.getContext("2d");
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-      const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.75);
+      const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.65);
       const [, base64Part] = compressedDataUrl.split(",");
 
       const previewImg = document.getElementById("food-preview");
@@ -435,7 +442,7 @@ function saveToDailyLog() {
 
 function scanAnotherFood() {
   switchPage("home", false);
-  triggerCamera();
+  openCameraPicker();
 }
 
 function deleteLogItem(index) {
