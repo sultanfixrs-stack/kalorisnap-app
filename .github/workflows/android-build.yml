@@ -1,90 +1,35 @@
-name: Build KaloriSnap Android
+- name: Build Release AAB (untuk Google Play Store)
+    working-directory: android
+    env:
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      RELEASE_STORE_FILE: release.keystore
+      RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+    run: |
+      if [ -z "$KEYSTORE_B64" ]; then
+        echo "Melewati bundleRelease karena ANDROID_KEYSTORE_BASE64 kosong."
+        exit 0
+      fi
+      if [ -z "$RELEASE_KEY_ALIAS" ]; then
+        echo "ERROR: Secret KEY_ALIAS kosong. Isi KEY_ALIAS di GitHub Secrets sebelum membuat AAB rilis."
+        exit 1
+      fi
 
-on:
-  push:
-    branches: [ "main" ]
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout kode
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-
-      - name: Setup Java 21 & Gradle Cache
-        uses: actions/setup-java@v5
-        with:
-          distribution: "temurin"
-          java-version: "21"
-          cache: "gradle"
-
-      - name: Install dependensi & sinkronkan Capacitor
-        run: |
-          npm install
-          npx cap sync android
-
-      - name: Beri izin eksekusi gradlew
-        run: chmod +x android/gradlew
-
-      - name: Siapkan Release Keystore dari GitHub Secrets
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | tr -d '\n\r ' | base64 --decode > android/app/release.keystore
-          else
-            echo "ANDROID_KEYSTORE_BASE64 belum diisi, melewati penandatanganan rilis."
+      run_gradle_with_retry() {
+        local max_attempts=4
+        local attempt=1
+        local sleep_sec=20
+        until "$@"; do
+          if [ "$attempt" -ge "$max_attempts" ]; then
+            echo "Gagal setelah $max_attempts percobaan."
+            return 1
           fi
+          echo "Gradle gagal. Menunggu ${sleep_sec}s lalu mencoba ulang ($attempt/$max_attempts)..."
+          sleep "$sleep_sec"
+          attempt=$((attempt + 1))
+          sleep_sec=$((sleep_sec + 15))
+        done
+      }
 
-      - name: Build Debug APK & Release AAB (dengan retry untuk HTTP 429)
-        working-directory: android
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          RELEASE_STORE_FILE: release.keystore
-          RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          run_gradle_with_retry() {
-            local max_attempts=4
-            local attempt=1
-            local sleep_sec=20
-            until "$@"; do
-              if [ "$attempt" -ge "$max_attempts" ]; then
-                echo "Gagal setelah $max_attempts percobaan."
-                return 1
-              fi
-              echo "Gradle gagal (kemungkinan rate limit 429). Menunggu ${sleep_sec}s lalu mencoba ulang ($attempt/$max_attempts)..."
-              sleep "$sleep_sec"
-              attempt=$((attempt + 1))
-              sleep_sec=$((sleep_sec + 15))
-            done
-          }
-
-          run_gradle_with_retry ./gradlew assembleDebug --max-workers=2
-
-          if [ -n "$KEYSTORE_B64" ]; then
-            run_gradle_with_retry ./gradlew bundleRelease --max-workers=2
-          else
-            echo "Melewati bundleRelease karena ANDROID_KEYSTORE_BASE64 kosong."
-          fi
-
-      - name: Upload hasil build APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: kalorisnap-android-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Upload hasil build AAB Release
-        uses: actions/upload-artifact@v4
-        with:
-          name: kalorisnap-android-release-aab
-          path: android/app/build/outputs/bundle/release/app-release.aab
-          if-no-files-found: ignore
+      run_gradle_with_retry ./gradlew bundleRelease --max-workers=2
