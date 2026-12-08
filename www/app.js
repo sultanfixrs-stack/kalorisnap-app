@@ -3,6 +3,14 @@
 // ==========================================
 const WORKER_URL = "https://kalorisnap-api.sultanfix-rs.workers.dev";
 
+// ID Iklan Uji Coba Resmi Google AdMob (Android)
+// Ganti dengan Ad Unit ID asli dari akun AdMob Anda saat siap rilis ke Play Store
+const ADMOB_CONFIG = {
+  bannerId: "ca-app-pub-3940256099942544/6300978111",
+  rewardedId: "ca-app-pub-3940256099942544/5224354917",
+  isTesting: true
+};
+
 let appState = {
   targetCalories: 1800,
   scanQuota: 3,
@@ -15,7 +23,7 @@ let appState = {
   portionMultiplier: 1
 };
 
-window.onload = () => {
+window.onload = async () => {
   try {
     const saved = localStorage.getItem("kalorisnap_data");
     if (saved) {
@@ -34,6 +42,7 @@ window.onload = () => {
 
   document.getElementById("diet-goal").value = appState.targetCalories;
   renderDashboard();
+  await initAdMob();
 };
 
 // Mendukung tombol Back fisik/gestur pada Android agar kembali ke Beranda jika sedang di Halaman Hasil
@@ -55,6 +64,134 @@ function saveState() {
     }));
   } catch (err) {
     console.warn("Gagal menyimpan data ke localStorage:", err);
+  }
+}
+
+// ==========================================
+// INTEGRASI GOOGLE ADMOB (BANNER & REWARDED)
+// ==========================================
+function getAdMobPlugin() {
+  return window.Capacitor?.Plugins?.AdMob || null;
+}
+
+async function initAdMob() {
+  const AdMob = getAdMobPlugin();
+  if (!AdMob) {
+    console.info("Plugin AdMob native tidak terdeteksi (mode browser).");
+    return;
+  }
+
+  try {
+    await AdMob.initialize({
+      initializeForTesting: ADMOB_CONFIG.isTesting
+    });
+
+    if (!appState.isPro) {
+      await showBannerAd();
+    }
+  } catch (err) {
+    console.warn("Gagal inisialisasi AdMob:", err);
+  }
+}
+
+async function showBannerAd() {
+  const AdMob = getAdMobPlugin();
+  if (!AdMob || appState.isPro) return;
+
+  try {
+    await AdMob.showBanner({
+      adId: ADMOB_CONFIG.bannerId,
+      adSize: "ADAPTIVE_BANNER",
+      position: "BOTTOM_CENTER",
+      margin: 0,
+      isTesting: ADMOB_CONFIG.isTesting
+    });
+
+    const placeholder = document.getElementById("admob-banner");
+    if (placeholder) {
+      placeholder.style.background = "transparent";
+      placeholder.innerHTML = "";
+    }
+  } catch (err) {
+    console.warn("Gagal menampilkan Banner AdMob:", err);
+  }
+}
+
+async function hideBannerAd() {
+  const AdMob = getAdMobPlugin();
+  if (!AdMob) return;
+
+  try {
+    await AdMob.hideBanner();
+  } catch (err) {
+    console.warn("Gagal menyembunyikan Banner AdMob:", err);
+  }
+}
+
+async function watchRewardedAd() {
+  const AdMob = getAdMobPlugin();
+
+  // Fallback jika dijalankan di browser PC tanpa Capacitor native
+  if (!AdMob) {
+    const ok = confirm("Simulasi Browser: Tonton iklan reward untuk mendapatkan +1 Scan Gratis?");
+    if (ok) {
+      appState.scanQuota += 1;
+      saveState();
+      renderDashboard();
+    }
+    return;
+  }
+
+  const btn = document.getElementById("btn-analyze");
+  btn.disabled = true;
+  btn.innerText = "⏳ Memuat iklan hadiah...";
+
+  let rewardGranted = false;
+  let rewardListener = null;
+  let dismissListener = null;
+
+  try {
+    rewardListener = await AdMob.addListener("onRewardedVideoAdReward", () => {
+      rewardGranted = true;
+    });
+
+    await new Promise(async (resolve, reject) => {
+      dismissListener = await AdMob.addListener("onRewardedVideoAdDismissed", () => {
+        resolve();
+      });
+
+      AdMob.addListener("onRewardedVideoAdFailedToShow", (err) => {
+        reject(new Error(err?.message || "Iklan gagal ditampilkan."));
+      });
+
+      await AdMob.prepareRewardVideoAd({
+        adId: ADMOB_CONFIG.rewardedId,
+        isTesting: ADMOB_CONFIG.isTesting
+      });
+
+      await AdMob.showRewardVideoAd();
+    });
+
+    if (rewardGranted) {
+      appState.scanQuota += 1;
+      saveState();
+      renderDashboard();
+      alert("Terima kasih! Anda mendapatkan +1 Kuota Scan Gratis.");
+    } else {
+      alert("Iklan ditutup sebelum selesai sehingga kuota scan belum ditambahkan.");
+    }
+  } catch (err) {
+    console.error("Error Rewarded Ad:", err);
+    alert(`Gagal memuat iklan hadiah: ${err?.message || "Periksa koneksi internet Anda."}`);
+  } finally {
+    if (rewardListener && typeof rewardListener.remove === "function") {
+      await rewardListener.remove();
+    }
+    if (dismissListener && typeof dismissListener.remove === "function") {
+      await dismissListener.remove();
+    }
+    btn.disabled = false;
+    btn.innerText = "Hitung Kalori & Info Diet →";
   }
 }
 
@@ -144,13 +281,11 @@ async function analyzeFood() {
   }
 
   if (!appState.isPro && appState.scanQuota <= 0) {
-    const watchAd = confirm(
-      "Kuota scan gratis hari ini habis!\n\nKlik OK untuk simulasi menonton Iklan Reward (+1 Scan Gratis), atau upgrade ke PRO."
+    const wantAd = confirm(
+      "Kuota scan gratis hari ini sudah habis (0/3).\n\nTonton iklan singkat sekarang untuk mendapatkan +1 Scan Gratis?"
     );
-    if (watchAd) {
-      appState.scanQuota += 1;
-      saveState();
-      renderDashboard();
+    if (wantAd) {
+      await watchRewardedAd();
     }
     return;
   }
@@ -219,7 +354,7 @@ async function analyzeFood() {
     saveState();
     renderDashboard();
     renderFoodResult();
-    switchPage("result"); // Otomatis pindah ke Halaman 2 (Hasil Analisis)
+    switchPage("result");
   } catch (err) {
     console.error("Error analisis makanan:", err);
     alert(`Gagal menganalisis gambar: ${err.message || "Periksa koneksi internet atau konfigurasi Worker."}`);
@@ -312,7 +447,7 @@ function updateDietGoal() {
   renderDashboard();
 }
 
-function upgradeToPro() {
+async function upgradeToPro() {
   if (appState.isPro) {
     alert("Anda sudah menggunakan paket KaloriSnap PRO (Tanpa Iklan & Scan Unlimited).");
     return;
@@ -322,7 +457,8 @@ function upgradeToPro() {
     appState.isPro = true;
     saveState();
     renderDashboard();
-    alert("Selamat! Status PRO aktif.");
+    await hideBannerAd();
+    alert("Selamat! Status PRO aktif dan iklan banner telah dinonaktifkan.");
   }
 }
 
