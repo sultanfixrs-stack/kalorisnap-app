@@ -230,7 +230,10 @@ function showHomePage() {
 // 1. FUNGSI KAMERA & UPLOAD GAMBAR
 // ==========================================
 function triggerCamera() {
-  document.getElementById("food-input").click();
+  const input = document.getElementById("food-input");
+  if (!input) return;
+  input.value = "";
+  input.click();
 }
 
 function handleImageUpload(event) {
