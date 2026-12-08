@@ -18,11 +18,12 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Setup Java 21
+      - name: Setup Java 21 & Gradle Cache
         uses: actions/setup-java@v5
         with:
           distribution: "temurin"
           java-version: "21"
+          cache: "gradle"
 
       - name: Install dependensi & sinkronkan Capacitor
         run: |
@@ -42,11 +43,7 @@ jobs:
             echo "ANDROID_KEYSTORE_BASE64 belum diisi, melewati penandatanganan rilis."
           fi
 
-      - name: Build Debug APK (untuk uji coba di HP)
-        working-directory: android
-        run: ./gradlew assembleDebug
-
-      - name: Build Release AAB (untuk Google Play Store)
+      - name: Build Debug APK & Release AAB (dengan retry untuk HTTP 429)
         working-directory: android
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -55,8 +52,26 @@ jobs:
           RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          run_gradle_with_retry() {
+            local max_attempts=4
+            local attempt=1
+            local sleep_sec=20
+            until "$@"; do
+              if [ "$attempt" -ge "$max_attempts" ]; then
+                echo "Gagal setelah $max_attempts percobaan."
+                return 1
+              fi
+              echo "Gradle gagal (kemungkinan rate limit 429). Menunggu ${sleep_sec}s lalu mencoba ulang ($attempt/$max_attempts)..."
+              sleep "$sleep_sec"
+              attempt=$((attempt + 1))
+              sleep_sec=$((sleep_sec + 15))
+            done
+          }
+
+          run_gradle_with_retry ./gradlew assembleDebug --max-workers=2
+
           if [ -n "$KEYSTORE_B64" ]; then
-            ./gradlew bundleRelease
+            run_gradle_with_retry ./gradlew bundleRelease --max-workers=2
           else
             echo "Melewati bundleRelease karena ANDROID_KEYSTORE_BASE64 kosong."
           fi
