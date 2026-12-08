@@ -68,14 +68,21 @@
           <span class="pill-tag">AI Vision</span>
         </div>
 
-        <input type="file" id="food-input" accept="image/*" hidden onchange="handleImageUpload(event)" />
-        <div id="preview-box" class="preview-box" onclick="triggerCamera()">
+        <input type="file" id="camera-input" accept="image/*" capture="environment" hidden onchange="handleImageUpload(event)" />
+        <input type="file" id="gallery-input" accept="image/*" hidden onchange="handleImageUpload(event)" />
+
+        <div id="preview-box" class="preview-box" onclick="openGalleryPicker()">
           <img id="food-preview" src="" alt="Preview Makanan" hidden />
           <div id="upload-placeholder">
             <div class="camera-circle">📸</div>
             <p><strong>Tap untuk Foto atau Pilih Foto</strong></p>
             <span>ambil foto baru atau pilih dari galeri HP Anda</span>
           </div>
+        </div>
+
+        <div class="picker-actions" style="display:flex; gap:8px; margin-bottom:10px;">
+          <button type="button" class="btn-secondary" style="flex:1;" onclick="openCameraPicker()">📷 Buka Kamera</button>
+          <button type="button" class="btn-outline" style="flex:1;" onclick="openGalleryPicker()">🖼️ Pilih Galeri</button>
         </div>
 
         <button id="btn-analyze" class="btn-primary" onclick="analyzeFood()" disabled>
