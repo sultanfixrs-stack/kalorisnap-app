@@ -27,7 +27,7 @@ jobs:
 
       - name: Install dependensi & sinkronkan Capacitor
         run: |
-          npm ci
+          npm install
           npx cap sync android
 
       - name: Beri izin eksekusi gradlew
