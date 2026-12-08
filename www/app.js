@@ -248,23 +248,37 @@ function handleImageUpload(event) {
   if (!file) return;
 
   const reader = new FileReader();
+  reader.onerror = function () {
+    alert("Gagal membaca file gambar dari perangkat. Coba pilih foto lain.");
+  };
   reader.onload = function (e) {
     const dataUrl = e.target.result;
-    if (typeof dataUrl !== "string" || !dataUrl.includes(",")) return;
+    if (typeof dataUrl !== "string" || !dataUrl.includes(",")) {
+      alert("Format data gambar tidak dikenali.");
+      return;
+    }
 
     const img = new Image();
+    img.onerror = function () {
+      alert("Gambar tidak dapat diproses. Pastikan file adalah foto yang valid.");
+    };
     img.onload = function () {
       const maxWidth = 640;
       const scale = img.width > maxWidth ? maxWidth / img.width : 1;
       const canvas = document.createElement("canvas");
-      canvas.width = Math.round(img.width * scale);
-      canvas.height = Math.round(img.height * scale);
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
 
       const ctx = canvas.getContext("2d");
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
       const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.65);
       const [, base64Part] = compressedDataUrl.split(",");
+
+      if (!base64Part) {
+        alert("Gagal mengompresi gambar menjadi JPEG.");
+        return;
+      }
 
       const previewImg = document.getElementById("food-preview");
       previewImg.src = compressedDataUrl;
