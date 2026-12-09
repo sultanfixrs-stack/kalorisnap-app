@@ -3,3 +3,6 @@ android/.gradle/
 android/app/build/
 android/build/
 .DS_Store
+
+kalorisnap-release.jks
+keystore_base64.txt

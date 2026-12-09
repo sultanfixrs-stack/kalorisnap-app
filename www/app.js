@@ -6,8 +6,8 @@ const WORKER_URL = "https://kalorisnap-api.sultanfix-rs.workers.dev";
 // ID Iklan Uji Coba Resmi Google AdMob (Android)
 // Ganti dengan Ad Unit ID asli dari akun AdMob Anda saat siap rilis ke Play Store
 const ADMOB_CONFIG = {
-  bannerId: "ca-app-pub-3940256099942544/6300978111",
-  rewardedId: "ca-app-pub-3940256099942544/5224354917",
+  bannerId: "ca-app-pub-2313896743524042/9809587463",
+  rewardedId: "ca-app-pub-2313896743524042/1946575169",
   isTesting: true
 };
 
