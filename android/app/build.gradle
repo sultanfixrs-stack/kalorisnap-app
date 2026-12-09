@@ -11,7 +11,7 @@ android {
     namespace = "com.kalorisnap.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.kalorisnap.app"
+        applicationId "com.kalorisnap.id"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 2
         versionName "1.0"
@@ -22,24 +22,10 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    signingConfigs {
-        release {
-            def storeFilePath = System.getenv("RELEASE_STORE_FILE")
-            if (storeFilePath) {
-                storeFile file(storeFilePath)
-                storePassword System.getenv("RELEASE_STORE_PASSWORD")
-                keyAlias System.getenv("RELEASE_KEY_ALIAS")
-                keyPassword System.getenv("RELEASE_KEY_PASSWORD")
-            }
-        }
-    }
     buildTypes {
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            if (System.getenv("RELEASE_STORE_FILE")) {
-                signingConfig signingConfigs.release
-            }
         }
     }
 }
