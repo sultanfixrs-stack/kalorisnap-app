@@ -65,3 +65,16 @@ try {
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }
+
+
+configurations.all {
+resolutionStrategy {
+    force 'io.github.webview-native-ui:engine:1.2.0'
+    eachDependency { DependencyResolveDetails details ->
+        if (details.requested.group == 'io.github.webview-native-ui' && details.requested.name == 'engine') {
+            details.useVersion '1.2.0'
+            details.because 'Avoid Maven Central HTTP 429 on dynamic version range [1.2.0,2.0.0)'
+        }
+    }
+}
+}
