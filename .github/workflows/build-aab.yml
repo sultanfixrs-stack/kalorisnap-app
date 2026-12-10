@@ -89,7 +89,7 @@ steps:
   - name: Build release AAB
     working-directory: android
     env:
-      KEYSTORE_FILE: app/release-keystore.jks
+      KEYSTORE_FILE: release-keystore.jks
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
       KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
       KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -100,3 +100,4 @@ steps:
     with:
       name: kalorisnap-aab
       path: android/app/build/outputs/bundle/release/*.aab
+
