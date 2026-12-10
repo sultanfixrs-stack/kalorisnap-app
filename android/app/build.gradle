@@ -8,10 +8,10 @@ def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 android {
-    namespace = "com.kalorisnap.app"
+    namespace = "com.kalorisnap.id"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.kalorisnap.app"
+        applicationId "com.kalorisnap.id"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 1
         versionName "1.0"

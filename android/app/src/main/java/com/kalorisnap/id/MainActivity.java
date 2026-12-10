@@ -1,4 +1,4 @@
-package com.kalorisnap.app;
+package com.kalorisnap.id;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;
