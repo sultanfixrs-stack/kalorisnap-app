@@ -3,3 +3,7 @@ android/.gradle/
 android/app/build/
 android/build/
 .DS_Store
+*.jks
+*.keystore
+keystore_base64.txt
+app-release.aab
