@@ -1,4 +1,4 @@
-name: Build Release AAB
+﻿name: Build Release AAB
 
 on:
   workflow_dispatch:
@@ -27,11 +27,11 @@ jobs:
       - name: Accept Android SDK licenses
         run: |
           set -e
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
           SDKMANAGER=""
           for candidate in \
-            "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" \
-            "${ANDROID_HOME}/cmdline-tools/16.0/bin/sdkmanager" \
-            "/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager"
+            "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "$SDK_ROOT/cmdline-tools/16.0/bin/sdkmanager"
           do
             if [ -x "$candidate" ]; then
               SDKMANAGER="$candidate"
@@ -39,10 +39,12 @@ jobs:
             fi
           done
           if [ -z "$SDKMANAGER" ]; then
-            SDKMANAGER=$(find /usr/local/lib/android/sdk -name sdkmanager -type f -executable 2>/dev/null | head -n 1 || true)
+            SDKMANAGER=$(find "$SDK_ROOT" -name sdkmanager -type f -executable 2>/dev/null | head -n 1 || true)
           fi
           echo "Using sdkmanager: $SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          if [ -n "$SDKMANAGER" ]; then
+            yes "" | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null || true
+          fi
 
       - name: Decode release keystore
         env:
