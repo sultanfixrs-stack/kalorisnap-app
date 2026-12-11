@@ -19,3 +19,12 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Keep WorkManager, Room, and AndroidX Startup classes for release builds
+-keep class androidx.work.** { *; }
+-dontwarn androidx.work.**
+-keep class androidx.room.** { *; }
+-dontwarn androidx.room.**
+-keep class androidx.startup.** { *; }
+-dontwarn androidx.startup.**
+-keep public class * extends androidx.startup.InitializationProvider
